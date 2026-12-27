@@ -3,8 +3,23 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <script src="script.js"></script>
+        <script defer src="script.js"></script>
         <title>Document</title>
     </head>
-    <body></body>
+    <body>
+        <header>
+            <form id="search">
+                <label for="search-city"
+                    >Type in a city, country:
+                    <input type="text" name="search-city" id="search-city"
+                /></label>
+                <select name="metric" id="metric">
+                    <option value="us">US</option>
+                    <option value="metric">Metric</option>
+                </select>
+                <button type="submit" id="submit-button">Search</button>
+            </form>
+        </header>
+    </body>
+    <div id="information-box"></div>
 </html>

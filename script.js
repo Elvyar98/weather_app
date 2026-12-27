@@ -1,41 +1,95 @@
-async function callWeatherApi(url) {
-  try {
+class WeatherModel {
+  async getWeatherData(city, unit) {
+    const url = `https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/${encodeURIComponent(city)}?unitGroup=${encodeURIComponent(unit)}&include=current&elements=datetime,temp,humidity,windspeed,conditions`;
+
     const response = await fetch(url);
     if (!response.ok) {
-      throw new Error("Request failed");
+      throw new Error(`Weather request failed (${response.status})`);
     }
-    return response.json();
-  } catch (error) {
-    console.error(error);
+
+    const data = await response.json();
+    const current = data.currentConditions;
+    if (!current) throw new Error("No current weather data returned");
+
+    return {
+      address: data.address,
+      conditions: current.conditions,
+      time: current.datetime,
+      humidity: current.humidity,
+      temp: current.temp,
+      windspeed: current.windspeed,
+    };
   }
 }
 
-async function getWeatherData() {
-  const city = "Sydney,Australia";
-  const unit = "metric";
+class WeatherView {
+  constructor() {
+    this.form = document.getElementById("search");
+    this.cityInput = document.getElementById("search-city");
+    this.unitSelect = document.getElementById("metric");
+    this.infoBox = document.getElementById("information-box");
+    this.onSearch = null;
 
-  const url = `https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/${encodeURIComponent(city)}?unitGroup=${encodeURIComponent(unit)}&include=current&elements=datetime,temp,humidity,windspeed,conditions`;
+    this.form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.onSearch?.(this.cityInput.value.trim(), this.unitSelect.value);
+    });
+  }
 
-  try {
-    const data = await callWeatherApi(url);
+  showLoading() {
+    this.infoBox.textContent = "Loading...";
+  }
 
-    const address = data.address;
-    const currentConditions = data.currentConditions;
+  showWeather(data, unit) {
+    const tempUnit = unit === "metric" ? "°C" : "°F";
+    const speedUnit = unit === "metric" ? "m/s" : "mph";
+    const rows = [
+      data.address,
+      `Conditions: ${data.conditions}`,
+      `Time: ${data.time}`,
+      `Humidity: ${data.humidity}%`,
+      `Temperature: ${data.temp} ${tempUnit}`,
+      `Wind speed: ${data.windspeed} ${speedUnit}`,
+    ];
 
-    return { address, currentConditions };
-  } catch (error) {
-    console.error(error);
+    const paragraphs = rows.map((text) => {
+      const p = document.createElement("p");
+      p.textContent = text;
+      return p;
+    });
+
+    this.infoBox.replaceChildren(...paragraphs);
+  }
+
+  showError(message) {
+    const p = document.createElement("p");
+    p.textContent = message;
+    this.infoBox.replaceChildren(p);
   }
 }
 
-function showWeatherDataACB({ address, currentConditions }) {
-  const city = address;
-  const conditions = currentConditions.conditions;
-  const time = currentConditions.datetime;
-  const humidity = currentConditions.humidity;
-  const temp = currentConditions.temp;
-  const windspeed = currentConditions.windspeed;
-  console.log(city, conditions, time, humidity, temp, windspeed);
+class WeatherPresenter {
+  constructor(model, view) {
+    this.model = model;
+    this.view = view;
+    view.onSearch = (city, unit) => this.search(city, unit);
+  }
+
+  async search(city, unit) {
+    if (!city) {
+      this.view.showError("Please enter a city.");
+      return;
+    }
+
+    this.view.showLoading();
+    try {
+      const data = await this.model.getWeatherData(city, unit);
+      this.view.showWeather(data, unit);
+    } catch (error) {
+      console.error(error);
+      this.view.showError("Could not load weather for that city.");
+    }
+  }
 }
 
-getWeatherData().then(showWeatherDataACB);
+new WeatherPresenter(new WeatherModel(), new WeatherView());
